@@ -17,8 +17,8 @@ app.use(cors());
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);
-app.use('/api/alunos', studentRoutes);
-app.use('/api/ambientes', environmentRoutes);
+app.use('/api/students', studentRoutes);
+app.use('/api/environments', environmentRoutes);
 app.use('/api/presences', presenceRoutes);
 
 app.get('/api/health', (req, res) => {

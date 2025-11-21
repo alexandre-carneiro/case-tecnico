@@ -5,10 +5,10 @@ node_modules/
 .env.local
 .env.*.local
 
-dist/
-build/
-*/dist/
-*/build/
+backend/dist/
+backend/build/
+backend/*/dist/
+backend/*/build/
 
 *.db
 *.db-journal

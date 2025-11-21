@@ -26,6 +26,20 @@ export const getStudents = async (req: Request, res: Response) => {
             name: true,
             createdAt: true,
             updatedAt: true,
+            createdBy: {
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                },
+            },
+            updatedBy: {
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                },
+            },
         },
         orderBy: { createdAt: 'desc' },
     });
@@ -50,6 +64,20 @@ export const getStudentById = async (req: Request, res: Response) => {
             name: true,
             createdAt: true,
             updatedAt: true,
+            createdBy: {
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                },
+            },
+            updatedBy: {
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                },
+            },
         },
     });
 
@@ -63,8 +91,12 @@ export const getStudentById = async (req: Request, res: Response) => {
     });
 };
 
-export const createStudent = async (req: Request, res: Response) => {
+export const createStudent = async (req: AuthRequest, res: Response) => {
     const data = createStudentSchema.parse(req.body);
+
+    if (!req.userId) {
+        throw new AppError('Usuário não autenticado', 401);
+    }
 
     const existingUser = await prisma.user.findUnique({
         where: { email: data.email },
@@ -82,12 +114,20 @@ export const createStudent = async (req: Request, res: Response) => {
         password: hashedPassword,
         name: data.name,
         role: 'student',
+        createdById: req.userId,
         },
         select: {
             id: true,
             email: true,
             name: true,
             createdAt: true,
+            createdBy: {
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                },
+            },
         },
     });
 
@@ -98,9 +138,13 @@ export const createStudent = async (req: Request, res: Response) => {
     });
 };
 
-export const updateStudent = async (req: Request, res: Response) => {
+export const updateStudent = async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
     const data = updateStudentSchema.parse(req.body);
+
+    if (!req.userId) {
+        throw new AppError('Usuário não autenticado', 401);
+    }
 
     const student = await prisma.user.findFirst({
         where: {
@@ -119,6 +163,8 @@ export const updateStudent = async (req: Request, res: Response) => {
     if (data.password) {
         updateData.password = await bcrypt.hash(data.password, 10);
     }
+    updateData.updatedById = req.userId;
+    updateData.updatedAt = new Date();
 
     const updatedStudent = await prisma.user.update({
         where: { id },
@@ -128,6 +174,13 @@ export const updateStudent = async (req: Request, res: Response) => {
             email: true,
             name: true,
             updatedAt: true,
+            updatedBy: {
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                },
+            },
         },
     });
 

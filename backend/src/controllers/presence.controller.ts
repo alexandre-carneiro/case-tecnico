@@ -24,16 +24,38 @@ export const registerEntry = async (req: AuthRequest, res: Response) => {
         throw new AppError('Ambiente não encontrado', 404);
     }
 
-    const activePresence = await prisma.presence.findFirst({
+    const activePresences = await prisma.presence.findMany({
         where: {
             userId,
-            environmentId,
             exitTime: null,
+        },
+        include: {
+            environment: {
+                select: {
+                    name: true,
+                },
+            },
         },
     });
 
-    if (activePresence) {
-        throw new AppError('Você já está registrado neste ambiente', 400);
+    if (activePresences.length > 0) {
+        const sameEnvironment = activePresences.find((p) => p.environmentId === environmentId);
+        if (sameEnvironment) {
+            throw new AppError('Você já está registrado neste ambiente', 400);
+        }
+
+        if (activePresences.length > 1) {
+            throw new AppError(
+                'Erro de integridade: múltiplas presenças ativas detectadas. Entre em contato com o administrador.',
+                500
+            );
+        }
+
+        const otherEnvironment = activePresences[0];
+        throw new AppError(
+            `Você já possui uma presença ativa no ambiente "${otherEnvironment.environment.name}". Registre a saída antes de entrar em outro ambiente.`,
+            400
+        );
     }
 
     const currentOccupancy = await prisma.presence.count({
@@ -111,8 +133,16 @@ export const registerExit = async (req: AuthRequest, res: Response) => {
     });
 };
 
-export const getPresences = async (req: Request, res: Response) => {
+export const getPresences = async (req: AuthRequest, res: Response) => {
+    const userId = req.userId!
+    const userRole = req.userRole!
+
+    const whereClause = userRole === 'student' 
+        ? { userId }
+        : {}
+
     const presences = await prisma.presence.findMany({
+        where: whereClause,
         include: {
             environment: true,
             user: {
@@ -132,8 +162,10 @@ export const getPresences = async (req: Request, res: Response) => {
     });
 };
 
-export const getPresenceById = async (req: Request, res: Response) => {
+export const getPresenceById = async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
+    const userId = req.userId!
+    const userRole = req.userRole!
 
     const presence = await prisma.presence.findUnique({
         where: { id },
@@ -153,17 +185,29 @@ export const getPresenceById = async (req: Request, res: Response) => {
         throw new AppError('Presença não encontrada', 404);
     }
 
+    // Estudantes só podem ver suas próprias presenças
+    if (userRole === 'student' && presence.userId !== userId) {
+        throw new AppError('Acesso negado', 403);
+    }
+
     res.json({
         success: true,
         data: presence,
     });
 };
 
-export const getPresencesByEnvironment = async (req: Request, res: Response) => {
+export const getPresencesByEnvironment = async (req: AuthRequest, res: Response) => {
     const { environmentId } = req.params;
+    const userId = req.userId!
+    const userRole = req.userRole!
+
+    // Estudantes só veem suas próprias presenças no ambiente, admins veem todas
+    const whereClause = userRole === 'student'
+        ? { environmentId, userId }
+        : { environmentId }
 
     const presences = await prisma.presence.findMany({
-        where: { environmentId },
+        where: whereClause,
         include: {
             user: {
                 select: {
@@ -172,6 +216,7 @@ export const getPresencesByEnvironment = async (req: Request, res: Response) => 
                     email: true,
                 },
             },
+            environment: true,
         },
         orderBy: { entryTime: 'desc' },
     });
@@ -182,13 +227,27 @@ export const getPresencesByEnvironment = async (req: Request, res: Response) => 
     });
 };
 
-export const getPresencesByUser = async (req: Request, res: Response) => {
-    const { userId } = req.params;
+export const getPresencesByUser = async (req: AuthRequest, res: Response) => {
+    const { userId: requestedUserId } = req.params;
+    const userId = req.userId!
+    const userRole = req.userRole!
+
+    // Estudantes só podem ver suas próprias presenças, admins podem ver de qualquer usuário
+    if (userRole === 'student' && requestedUserId !== userId) {
+        throw new AppError('Acesso negado', 403);
+    }
 
     const presences = await prisma.presence.findMany({
-        where: { userId },
+        where: { userId: requestedUserId },
         include: {
             environment: true,
+            user: {
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                },
+            },
         },
         orderBy: { entryTime: 'desc' },
     });
