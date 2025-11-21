@@ -14,8 +14,15 @@ model User {
     name      String
     role      String   @default("student")
     createdAt DateTime @default(now())
-    updatedAt DateTime @updatedAt
-
+    updatedAt DateTime?
+    createdById String?
+    updatedById String?
+    createdBy User?  @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+    createdUsers User[] @relation("UserCreatedBy")
+    updatedBy User?  @relation("UserUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+    updatedUsers User[] @relation("UserUpdatedBy")
+    createdEnvironments Environment[] @relation("EnvironmentCreatedBy")
+    updatedEnvironments Environment[] @relation("EnvironmentUpdatedBy")
     presences Presence[]
 }
 
@@ -25,8 +32,11 @@ model Environment {
     type        String
     capacity    Int
     createdAt   DateTime @default(now())
-    updatedAt   DateTime @updatedAt
-
+    updatedAt   DateTime?
+    createdById String?
+    updatedById String?
+    createdBy User? @relation("EnvironmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+    updatedBy User? @relation("EnvironmentUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
     presences Presence[]
 }
 
